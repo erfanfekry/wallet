@@ -246,7 +246,3 @@ python manage.py test
 - The transaction model supports `pending`, `completed`, and `failed` statuses. The transfer service currently creates transactions with the default `pending` status.
 - Add automated tests for successful transfers, insufficient balances, invalid amounts, missing wallets, same-wallet transfers, API authentication, sender ownership, transaction statuses, and concurrent transfers.
 - Use a database that supports row-level locking for production transfer workloads.
-
-## License
-
-Add a `LICENSE` file to specify the terms under which this project may be used and distributed.
