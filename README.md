@@ -2,47 +2,68 @@
 
 A Django application for managing user wallets and transferring funds between wallets. It provides wallet and transaction models, a browser-based payment terminal, and an authenticated Django REST Framework API.
 
+The project includes Docker support for running the application with PostgreSQL.
+
 ## Features
 
 - One wallet per Django user account.
 - UUID-based wallet and transaction identifiers.
 - Decimal-based wallet balances and transfer amounts.
 - Transfers between different wallets.
-- Validation for missing wallets, invalid or non-positive amounts, transfers to the same wallet, and insufficient funds.
+- Validation for missing wallets, invalid or non-positive amounts, same-wallet transfers, and insufficient funds.
 - Atomic database transactions and row-level locking during transfers.
 - Login-protected browser payment terminal.
 - Authenticated REST API for initiating transfers.
 - Django admin interfaces for wallets and transactions.
+- Automated tests for transfer logic and API behavior.
+- Docker and Docker Compose support with PostgreSQL.
 
-## Application structure
+## Tech Stack
+
+- Python 3.12
+- Django
+- Django REST Framework
+- PostgreSQL
+- Docker
+- Docker Compose
+
+## Project Structure
 
 ```text
 wallet/
-    admin.py
-    apps.py
-    models.py
-
-transaction/
-    admin.py
-    api_views.py
-    apps.py
-    forms.py
-    models.py
-    serializers.py
-    services.py
-    urls.py
-    web_views.py
-    tests.py
+├── config/
+├── transaction/
+│   ├── admin.py
+│   ├── api_views.py
+│   ├── forms.py
+│   ├── models.py
+│   ├── serializers.py
+│   ├── services.py
+│   ├── tests.py
+│   ├── urls.py
+│   └── web_views.py
+├── wallet/
+│   ├── admin.py
+│   ├── apps.py
+│   └── models.py
+├── .dockerignore
+├── .env.example
+├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
+├── manage.py
+├── README.md
+└── requirements.txt
 ```
 
-## Data models
+## Data Models
 
 ### Wallet
 
 Each wallet belongs to one Django user through a one-to-one relationship.
 
 | Field | Description |
-| --- | --- |
+|---|---|
 | `id` | UUID primary key |
 | `owner` | Wallet owner |
 | `balance` | Wallet balance |
@@ -54,18 +75,18 @@ Each wallet belongs to one Django user through a one-to-one relationship.
 Each transaction records a transfer between two wallets.
 
 | Field | Description |
-| --- | --- |
+|---|---|
 | `id` | UUID primary key |
 | `sender` | Wallet from which funds are transferred |
 | `receiver` | Wallet receiving the funds |
 | `amount` | Transfer amount |
-| `status` | `pending`, `completed`, or `failed`; defaults to `pending` |
+| `status` | `pending`, `completed`, or `failed` |
 | `failure_reason` | Optional description of a failure |
 | `created_at` | Transaction creation timestamp |
 
 The `sender` and `receiver` relationships use `on_delete=models.PROTECT`, preventing deletion of a wallet referenced by a transaction.
 
-## Balance transfer process
+## Balance Transfer Process
 
 Transfers are handled by the `BalanceTransfer` service in `transaction/services.py`.
 
@@ -82,86 +103,176 @@ The service performs the following operations:
 9. Adds the amount to the receiver's balance.
 10. Creates a transaction record.
 
-Atomic transactions and row-level locking protect balance updates from partial execution and concurrent modifications.
+Atomic transactions and row-level locking help protect balance updates from partial execution and concurrent modifications.
 
-## Requirements
+## Getting Started
 
-- Python
-- Django
-- Django REST Framework
+You can run the project using Docker Compose or set it up manually.
 
-## Installation and setup
+### Option 1: Run with Docker Compose
 
-1. Clone the repository:
+#### Prerequisites
 
-   ```bash
-   git clone https://github.com/erfanfekry/wallet.git
-   cd wallet
-   ```
+- Docker
+- Docker Compose
 
-2. Create and activate a virtual environment:
+#### 1. Clone the repository
 
-   ```bash
-   python -m venv .venv
-   ```
+```bash
+git clone https://github.com/erfanfekry/wallet.git
+cd wallet
+```
 
-   Linux and macOS:
+#### 2. Create the environment file
 
-   ```bash
-   source .venv/bin/activate
-   ```
+Copy the example environment file:
 
-   Windows PowerShell:
+**Linux / macOS**
 
-   ```powershell
-   .venv\Scripts\Activate.ps1
-   ```
+```bash
+cp .env.example .env
+```
 
-3. Install dependencies:
+**Windows PowerShell**
 
-   ```bash
-   pip install Django djangorestframework
-   ```
+```powershell
+Copy-Item .env.example .env
+```
 
-   If a `requirements.txt` file is available, install the project dependencies with:
+Review the values in `.env` and adjust them if necessary.
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+#### 3. Build and start the services
 
-4. Add `wallet` and `transaction` to `INSTALLED_APPS` in the Django settings.
+```bash
+docker compose up --build
+```
 
-5. Include the transaction URL configuration in the project's root `urls.py`.
+Docker Compose starts the Django application and PostgreSQL database. The application service runs database migrations before starting the development server.
 
-6. Configure the database and Django REST Framework authentication settings.
+#### 4. Open the application
 
-7. Create and apply database migrations:
+Visit:
 
-   ```bash
-   python manage.py makemigrations
-   python manage.py migrate
-   ```
+```text
+http://localhost:8000/
+```
 
-8. Create an administrator account:
+#### 5. Create a Django superuser
 
-   ```bash
-   python manage.py createsuperuser
-   ```
+In another terminal, run:
 
-9. Start the development server:
+```bash
+docker compose exec web python manage.py createsuperuser
+```
 
-   ```bash
-   python manage.py runserver
-   ```
+You can then access the Django admin interface at:
 
-Open `http://127.0.0.1:8000/` in a browser. The available application paths depend on the URL prefix configured in the project's root URL configuration.
+```text
+http://localhost:8000/admin/
+```
+
+#### Useful Docker commands
+
+Stop the services:
+
+```bash
+docker compose down
+```
+
+Stop the services and remove the database volume:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** The `-v` option deletes the PostgreSQL data volume.
+
+Run Django tests inside the container:
+
+```bash
+docker compose exec web python manage.py test
+```
+
+View application logs:
+
+```bash
+docker compose logs -f web
+```
+
+### Option 2: Run Locally
+
+#### Prerequisites
+
+- Python 3.12
+- PostgreSQL
+
+#### 1. Clone the repository
+
+```bash
+git clone https://github.com/erfanfekry/wallet.git
+cd wallet
+```
+
+#### 2. Create and activate a virtual environment
+
+```bash
+python -m venv .venv
+```
+
+Linux / macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+#### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+#### 4. Configure environment variables
+
+Create a `.env` file based on `.env.example` and configure the database connection and other required Django settings.
+
+Make sure your local PostgreSQL database is running and the database credentials match your environment configuration.
+
+#### 5. Apply migrations
+
+```bash
+python manage.py migrate
+```
+
+#### 6. Create an administrator account
+
+```bash
+python manage.py createsuperuser
+```
+
+#### 7. Start the development server
+
+```bash
+python manage.py runserver
+```
+
+Open:
+
+```text
+http://127.0.0.1:8000/
+```
 
 ## URLs
 
 The transaction application defines the following URL patterns:
 
 | URL pattern | URL name | Description |
-| --- | --- | --- |
+|---|---|---|
 | `transfer/` | `transfer` | API endpoint for wallet transfers |
 | `payment-terminal/` | `payment-terminal` | Browser-based payment form |
 
@@ -169,15 +280,15 @@ The final paths depend on the prefix used when including `transaction.urls` in t
 
 ## REST API
 
-### Transfer funds
+### Transfer Funds
 
 **Method:** `POST`
 
-**URL pattern:** `transfer/`
+**Endpoint:** `transfer/`
 
 Authentication is required. The sender wallet must belong to the authenticated user.
 
-Example request:
+#### Example Request
 
 ```json
 {
@@ -187,7 +298,7 @@ Example request:
 }
 ```
 
-Example response:
+#### Example Response
 
 ```json
 {
@@ -200,16 +311,16 @@ Example response:
 
 The transaction status is initially `pending`, as defined by the `Transaction` model.
 
-### API responses
+### API Responses
 
-| HTTP status | Description |
-| --- | --- |
+| HTTP Status | Description |
+|---|---|
 | `201 Created` | Transfer processed successfully |
 | `400 Bad Request` | Invalid request data or transfer validation error |
 | `404 Not Found` | Sender wallet does not exist or does not belong to the authenticated user |
 | `401 Unauthorized` | Authentication is missing or invalid, depending on the configured authentication classes |
 
-## Browser payment terminal
+## Browser Payment Terminal
 
 The `payment-terminal/` view provides a login-protected payment form.
 
@@ -219,279 +330,42 @@ The `payment-terminal/` view provides a login-protected payment form.
 - Successful transfers display a success message.
 - Transfer validation errors are displayed on the form.
 
-The view uses the following template:
-
-```text
-templates/transaction/payment_terminal.html
-```
-
-## Django admin
+## Django Admin
 
 Both models are registered with Django admin.
 
-- **Wallet:** displays the wallet ID, owner, balance, creation timestamp, and update timestamp.
-- **Transaction:** displays the transaction ID, sender, receiver, amount, status, and creation timestamp.
+- **Wallet:** Displays the wallet ID, owner, balance, creation timestamp, and update timestamp.
+- **Transaction:** Displays the transaction ID, sender, receiver, amount, status, and creation timestamp.
 
-## Tests
+## Running Tests
 
-Run the Django test suite with:
+Run the Django test suite locally:
 
 ```bash
 python manage.py test
 ```
 
-## Development notes
-
-- Define the `Wallet.balance` field with explicit `max_digits` and `decimal_places` arguments in `wallet/models.py`.
-- The transaction model supports `pending`, `completed`, and `failed` statuses. The transfer service currently creates transactions with the default `pending` status.
-- Add automated tests for successful transfers, insufficient balances, invalid amounts, missing wallets, same-wallet transfers, API authentication, sender ownership, transaction statuses, and concurrent transfers.
-- Use a database that supports row-level locking for production transfer workloads.
-
-# Wallet & Balance Transfer
-
-A Django application for managing user wallets and transferring funds between wallets. It provides wallet and transaction models, a browser-based payment terminal, and an authenticated Django REST Framework API.
-
-## Features
-
-- One wallet per Django user account.
-- UUID-based wallet and transaction identifiers.
-- Decimal-based wallet balances and transfer amounts.
-- Transfers between different wallets.
-- Validation for missing wallets, invalid or non-positive amounts, transfers to the same wallet, and insufficient funds.
-- Atomic database transactions and row-level locking during transfers.
-- Login-protected browser payment terminal.
-- Authenticated REST API for initiating transfers.
-- Django admin interfaces for wallets and transactions.
-
-## Application structure
-
-```text
-wallet/
-    admin.py
-    apps.py
-    models.py
-
-transaction/
-    admin.py
-    api_views.py
-    apps.py
-    forms.py
-    models.py
-    serializers.py
-    services.py
-    urls.py
-    web_views.py
-    tests.py
-```
-
-## Data models
-
-### Wallet
-
-Each wallet belongs to one Django user through a one-to-one relationship.
-
-| Field | Description |
-| --- | --- |
-| `id` | UUID primary key |
-| `owner` | Wallet owner |
-| `balance` | Wallet balance |
-| `created_at` | Creation timestamp |
-| `updated_at` | Last-update timestamp |
-
-### Transaction
-
-Each transaction records a transfer between two wallets.
-
-| Field | Description |
-| --- | --- |
-| `id` | UUID primary key |
-| `sender` | Wallet from which funds are transferred |
-| `receiver` | Wallet receiving the funds |
-| `amount` | Transfer amount |
-| `status` | `pending`, `completed`, or `failed`; defaults to `pending` |
-| `failure_reason` | Optional description of a failure |
-| `created_at` | Transaction creation timestamp |
-
-The `sender` and `receiver` relationships use `on_delete=models.PROTECT`, preventing deletion of a wallet referenced by a transaction.
-
-## Balance transfer process
-
-Transfers are handled by the `BalanceTransfer` service in `transaction/services.py`.
-
-The service performs the following operations:
-
-1. Starts an atomic database transaction.
-2. Locks the sender and receiver wallet rows using `select_for_update()`.
-3. Checks that both wallets exist.
-4. Converts the transfer amount to `Decimal`.
-5. Rejects transfers between the same wallet.
-6. Rejects zero or negative amounts.
-7. Checks that the sender has sufficient funds.
-8. Deducts the amount from the sender's balance.
-9. Adds the amount to the receiver's balance.
-10. Creates a transaction record.
-
-Atomic transactions and row-level locking protect balance updates from partial execution and concurrent modifications.
-
-## Requirements
-
-- Python
-- Django
-- Django REST Framework
-
-## Installation and setup
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/erfanfekry/wallet.git
-   cd wallet
-   ```
-
-2. Create and activate a virtual environment:
-
-   ```bash
-   python -m venv .venv
-   ```
-
-   Linux and macOS:
-
-   ```bash
-   source .venv/bin/activate
-   ```
-
-   Windows PowerShell:
-
-   ```powershell
-   .venv\Scripts\Activate.ps1
-   ```
-
-3. Install dependencies:
-
-   ```bash
-   pip install Django djangorestframework
-   ```
-
-   If a `requirements.txt` file is available, install the project dependencies with:
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Add `wallet` and `transaction` to `INSTALLED_APPS` in the Django settings.
-
-5. Include the transaction URL configuration in the project's root `urls.py`.
-
-6. Configure the database and Django REST Framework authentication settings.
-
-7. Create and apply database migrations:
-
-   ```bash
-   python manage.py makemigrations
-   python manage.py migrate
-   ```
-
-8. Create an administrator account:
-
-   ```bash
-   python manage.py createsuperuser
-   ```
-
-9. Start the development server:
-
-   ```bash
-   python manage.py runserver
-   ```
-
-Open `http://127.0.0.1:8000/` in a browser. The available application paths depend on the URL prefix configured in the project's root URL configuration.
-
-## URLs
-
-The transaction application defines the following URL patterns:
-
-| URL pattern | URL name | Description |
-| --- | --- | --- |
-| `transfer/` | `transfer` | API endpoint for wallet transfers |
-| `payment-terminal/` | `payment-terminal` | Browser-based payment form |
-
-The final paths depend on the prefix used when including `transaction.urls` in the project's root URL configuration.
-
-## REST API
-
-### Transfer funds
-
-**Method:** `POST`
-
-**URL pattern:** `transfer/`
-
-Authentication is required. The sender wallet must belong to the authenticated user.
-
-Example request:
-
-```json
-{
-  "sender": "SENDER-WALLET-UUID",
-  "receiver": "RECEIVER-WALLET-UUID",
-  "amount": "25.50"
-}
-```
-
-Example response:
-
-```json
-{
-  "message": "Transfer completed successfully",
-  "transaction_id": "TRANSACTION-UUID",
-  "status": "pending",
-  "amount": "25.50"
-}
-```
-
-The transaction status is initially `pending`, as defined by the `Transaction` model.
-
-### API responses
-
-| HTTP status | Description |
-| --- | --- |
-| `201 Created` | Transfer processed successfully |
-| `400 Bad Request` | Invalid request data or transfer validation error |
-| `404 Not Found` | Sender wallet does not exist or does not belong to the authenticated user |
-| `401 Unauthorized` | Authentication is missing or invalid, depending on the configured authentication classes |
-
-## Browser payment terminal
-
-The `payment-terminal/` view provides a login-protected payment form.
-
-- The authenticated user's wallet is used as the sender.
-- The receiver is selected from wallets belonging to other users.
-- The transfer amount must be at least `0.01`.
-- Successful transfers display a success message.
-- Transfer validation errors are displayed on the form.
-
-The view uses the following template:
-
-```text
-templates/transaction/payment_terminal.html
-```
-
-## Django admin
-
-Both models are registered with Django admin.
-
-- **Wallet:** displays the wallet ID, owner, balance, creation timestamp, and update timestamp.
-- **Transaction:** displays the transaction ID, sender, receiver, amount, status, and creation timestamp.
-
-## Tests
-
-Run the Django test suite with:
+Or, when using Docker Compose:
 
 ```bash
-python manage.py test
+docker compose exec web python manage.py test
 ```
 
-## Development notes
+## Environment Variables
 
-- Define the `Wallet.balance` field with explicit `max_digits` and `decimal_places` arguments in `wallet/models.py`.
-- The transaction model supports `pending`, `completed`, and `failed` statuses. The transfer service currently creates transactions with the default `pending` status.
-- Add automated tests for successful transfers, insufficient balances, invalid amounts, missing wallets, same-wallet transfers, API authentication, sender ownership, transaction statuses, and concurrent transfers.
-- Use a database that supports row-level locking for production transfer workloads.
+The project includes an `.env.example` file containing the environment variable template.
+
+Before running the project, create your local `.env` file and configure the required values.
+
+Do not commit your actual `.env` file or expose database passwords and Django secret keys in the repository.
+
+## Development Notes
+
+- Use `Decimal` for monetary values to avoid floating-point precision issues.
+- Use a database that supports row-level locking for reliable concurrent transfers.
+- The transfer service currently creates transactions with the default `pending` status.
+- The Docker Compose configuration is intended for local development. For production, configure a production-ready application server, secure secrets, HTTPS, and appropriate Django security settings.
+
+## License
+
+No license has been specified for this project yet.
